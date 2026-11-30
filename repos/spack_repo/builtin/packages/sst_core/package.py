@@ -21,6 +21,7 @@ class SstCore(AutotoolsPackage):
 
     license("BSD-3-Clause")
 
+    version("16.1.0", sha256="b7eb20e093e3926b176f1ae9f097bd99ece32215dbe1002651f1beb0afcf1dd2")
     version("16.0.0", sha256="20733d6334bc80dd8cf5695d1eb3bd32ada80dcf3151695b8dbdbbac28ead616")
     version("15.1.2", sha256="21aabfddb80c7aaf65e562894e0542bdb871bbc630362c3cef579d949c456f33")
     version("15.1.1", sha256="651cf5ee1438a5128aea2ad8b518c5437a1637dce357cbcbdd58681fa749222f")

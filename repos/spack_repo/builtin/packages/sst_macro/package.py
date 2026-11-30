@@ -22,6 +22,7 @@ class SstMacro(AutotoolsPackage):
 
     maintainers("berquist", "jmlapre")
 
+    version("16.1.0", sha256="73db8c31455b01a7533ae116a0ae7b426f02dd80b91ddc8293232c45be00d6b2")
     version("16.0.0", sha256="4d8c45b0a103b173d2efc7c692a2aad06bcec19d8bec20bc835261a7aabead3a")
     version("15.1.0", sha256="6ec4e2e79993672329063bb2e4b70f5b0f1317f7bdd46e9898a46d346d8b3a1d")
     version("15.0.0", sha256="ce4bdb28b1500f2fd6875e3ff7a630e24ae381b58c72ae24a5157181d9546d53")
