@@ -1,0 +1,40 @@
+--- a/extras/components/include/util/range.hpp
++++ b/extras/components/include/util/range.hpp
+@@ -99,7 +99,7 @@
+      *
+      * @return  TRUE if range contains \a range.
+      */
+-    bool Contains(const RANGE& range) const { return (Contains(range.m_base) && !range.Contains(GetEnd())); }
++    bool Contains(const RANGE& range) const { return (Contains(range._base) && !range.Contains(GetEnd())); }
+ 
+   private:
+     ADDRTYPE _base;
+--- a/source/include/pin/gen/pinsync.hpp
++++ b/source/include/pin/gen/pinsync.hpp
+@@ -101,7 +101,7 @@
+ /*!
+  * Basic non-recursive lock with POD semantics.
+  */
+-typedef struct
++typedef struct PINSYNC_POD_LOCK
+ {
+   public:
+     /*!
+@@ -234,7 +234,7 @@
+ /*!
+  * Read-writer lock with POD semantics.
+  */
+-typedef struct
++typedef struct PINSYNC_POD_RWLOCK
+ {
+   public:
+     /*!
+@@ -838,7 +838,7 @@
+  * Binary semaphore with POD semantics.
+  * This synchronization object works as a barrier.
+  */
+-typedef struct
++typedef struct PINSYNC_POD_SEMAPHORE
+ {
+   public:
+     /*!
