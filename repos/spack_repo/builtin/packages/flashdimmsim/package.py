@@ -13,6 +13,8 @@ class Flashdimmsim(Package):
     homepage = "https://github.com/slunk/FlashDIMMSim"
     git = "https://github.com/slunk/FlashDIMMSim.git"
 
+    maintainers("berquist")
+
     version("master", branch="master")
 
     depends_on("cxx", type="build")  # generated
