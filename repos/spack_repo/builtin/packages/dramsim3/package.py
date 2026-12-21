@@ -42,5 +42,5 @@ class Dramsim3(Package):
         mkdir(include_path)
 
         install("dramsim3main", prefix.bin)
-        install("libdramsim3.so", prefix.lib)
+        install(f"libdramsim3.{dso_suffix}", prefix.lib)
         install("src/*.h", include_path)
