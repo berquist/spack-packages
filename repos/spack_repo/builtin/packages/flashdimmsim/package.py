@@ -15,6 +15,8 @@ class Flashdimmsim(Package):
 
     maintainers("berquist")
 
+    license("GPL-3.0-or-later", checked_by="berquist")
+
     version("master", branch="master")
 
     depends_on("cxx", type="build")  # generated
