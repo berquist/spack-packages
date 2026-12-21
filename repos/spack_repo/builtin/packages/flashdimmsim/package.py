@@ -23,7 +23,7 @@ class Flashdimmsim(Package):
     def install(self, spec, prefix):
         with working_dir(self.build_directory):
             make()  # build program
-            make("libfdsim.so")  # build shared library
+            make(f"libfdsim.{dso_suffix}")  # build shared library
 
             mkdir(prefix.bin)
             mkdir(prefix.lib)
@@ -31,5 +31,5 @@ class Flashdimmsim(Package):
 
             install_tree("ini", join_path(prefix, "ini"))
             install("FDSim", prefix.bin)
-            install("libfdsim.so", prefix.lib)
+            install(f"libfdsim.{dso_suffix}", prefix.lib)
             install("*.h", prefix.include)
