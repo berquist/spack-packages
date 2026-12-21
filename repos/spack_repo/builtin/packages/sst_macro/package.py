@@ -64,7 +64,17 @@ class SstMacro(AutotoolsPackage):
     depends_on("binutils", type="build")
     depends_on("zlib-api", type=("build", "link"))
     depends_on("otf2", when="+otf2")
-    depends_on("llvm+clang@5:9", when="+skeletonizer")
+    # The skeletonizer links only against the clang libraries, so turn off
+    # the parts of LLVM it does not use.  Each one is old code that can fail
+    # with new compilers:
+    # - the runtimes are built with the just-built clang, which fails where
+    #   libc headers are not in /usr/include (e.g. NixOS);
+    # - Polly 9 has implicit function declarations, which GCC 14+ rejects;
+    # - ~lld requires ~libomptarget.
+    depends_on(
+        "llvm+clang@5:9 ~polly ~lldb ~lld ~libomptarget compiler-rt=none libcxx=none libunwind=none",
+        when="+skeletonizer",
+    )
     depends_on("mpi", when="+pdes_mpi")
     # Allow mismatch between core dependency version and current macro version.
     depends_on("sst-core", when="+core")
