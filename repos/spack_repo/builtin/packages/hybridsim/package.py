@@ -28,6 +28,7 @@ class Hybridsim(MakefilePackage):
     depends_on("dramsim2")
     depends_on("nvdimmsim")
     patch("makefile.patch", when="@2.0.1")
+    patch("cstdint.patch", when="@2.0.1")
 
     def build(self, spec, prefix):
         symlink(spec["dramsim2"].prefix, "DRAMSim2")
