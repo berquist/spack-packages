@@ -20,6 +20,8 @@ class Dramsim3(Package):
     url = "https://github.com/umd-memsys/DRAMsim3/archive/refs/tags/1.0.0.tar.gz"
     git = "https://github.com/umd-memsys/DRAMsim3.git"
 
+    maintainers("berquist")
+
     version("master", branch="master")
 
     version("1.0.0", sha256="064b732256f3bec9b553e00bcbc9a1d82172ec194f2b69c8797f585200b12566")
