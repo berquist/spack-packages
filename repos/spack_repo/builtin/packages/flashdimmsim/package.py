@@ -20,6 +20,17 @@ class Flashdimmsim(Package):
 
     build_directory = "src"
 
+    def patch(self):
+        """Make the Makefile use Spack's compiler and the platform's
+        shared library conventions."""
+        with working_dir(self.build_directory):
+            filter_file(r"^(\s+)g\+\+ ", r"\1$(CXX) ", "Makefile")
+            filter_file(r"^LIB_NAME=libfdsim\.so$", f"LIB_NAME=libfdsim.{dso_suffix}", "Makefile")
+            if self.spec.satisfies("platform=darwin"):
+                filter_file(
+                    "-Wl,-soname,$@", "-Wl,-install_name,@rpath/$@", "Makefile", string=True
+                )
+
     def install(self, spec, prefix):
         with working_dir(self.build_directory):
             make()  # build program
