@@ -148,7 +148,7 @@ class IntelPin(Package):
         url="https://software.intel.com/sites/landingpage/pintool/downloads/pin-2.14-71313-gcc.4.4.7-linux.tar.gz",
     )
 
-    conflicts("gcc@15:", when="@:3", msg="Pin v3 does not work with GCC 15 or newer")
+    patch("gcc15.patch", when="@3.31")
 
     def install(self, spec, prefix):
         install_tree(".", prefix)
