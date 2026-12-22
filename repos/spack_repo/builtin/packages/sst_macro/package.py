@@ -64,6 +64,11 @@ class SstMacro(AutotoolsPackage):
     depends_on("binutils", type="build")
     depends_on("zlib-api", type=("build", "link"))
     depends_on("otf2", when="+otf2")
+    # develop builds against this package instead of the sst-dumpi submodule
+    # (see external-dumpi.patch).  sst-dumpi master is the submodule commit.
+    with when("@develop"):
+        depends_on("sst-dumpi@master")
+        depends_on("sst-dumpi+otf2", when="+otf2")
     # The skeletonizer links only against the clang libraries, so turn off
     # the parts of LLVM it does not use.  Each one is old code that can fail
     # with new compilers:
@@ -72,7 +77,8 @@ class SstMacro(AutotoolsPackage):
     # - Polly 9 has implicit function declarations, which GCC 14+ rejects;
     # - ~lld requires ~libomptarget.
     depends_on(
-        "llvm+clang@5:9 ~polly ~lldb ~lld ~libomptarget compiler-rt=none libcxx=none libunwind=none",
+        "llvm+clang@5:9 ~polly ~lldb ~lld ~libomptarget"
+        " compiler-rt=none libcxx=none libunwind=none",
         when="+skeletonizer",
     )
     depends_on("mpi", when="+pdes_mpi")
@@ -81,6 +87,20 @@ class SstMacro(AutotoolsPackage):
     depends_on("gettext")
     # configure shows this as an optional dependency which is incorrect.
     depends_on("python@3")
+
+    # Temporary patches.  Each one should go upstream, to sst-macro; remove
+    # it here when the fix is in the develop branch.  They are tested only on
+    # develop (4f524aed).  The sst-dumpi patches are in the sst-dumpi package.
+    #
+    # OTF2 3 added an argument to three read callbacks in the trace replay
+    # skeleton.  From sst-nix.  Uses "#if OTF2_VERSION_MAJOR >= 3", so it
+    # also builds with OTF2 2.
+    # Upstream: yes.
+    patch("otf2-3.patch", when="@develop +otf2")
+    # Adds --with-dumpi=PREFIX, to build against an installed sst-dumpi in
+    # place of the submodule.  Without the option, nothing changes.
+    # Upstream: yes.
+    patch("external-dumpi.patch", when="@develop")
 
     variant("pdes_threads", default=True, description="Enable thread-parallel PDES simulation")
     variant("pdes_mpi", default=False, description="Enable distributed PDES simulation")
@@ -132,6 +152,9 @@ class SstMacro(AutotoolsPackage):
 
         if "+core" in spec:
             args.append("--with-sst-core=%s" % spec["sst-core"].prefix)
+
+        if spec.satisfies("@develop"):
+            args.append("--with-dumpi=%s" % spec["sst-dumpi"].prefix)
 
         # Optional MPI support
         need_core_mpi = False

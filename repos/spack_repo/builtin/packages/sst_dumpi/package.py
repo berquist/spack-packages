@@ -31,11 +31,68 @@ class SstDumpi(AutotoolsPackage):
 
     version("master", branch="master")
 
-    depends_on("c", type="build")  # generated
-    depends_on("cxx", type="build")  # generated
-    depends_on("fortran", type="build")  # generated
+    variant("libdumpi", default=False, description="Build libdumpi, the MPI trace library")
+    variant("fortran", default=False, when="+libdumpi", description="Build Fortran bindings")
+    variant("otf2", default=False, description="Build libotf2dump and the OTF2 converter")
+    variant("papi", default=False, description="Record PAPI counters")
+
+    depends_on("c", type="build")
+    depends_on("cxx", type="build")
+    depends_on("fortran", type="build", when="+fortran")
 
     depends_on("autoconf@1.68:", type="build")
     depends_on("automake@1.11.1:", type="build")
     depends_on("libtool@1.2.4:", type="build")
     depends_on("m4", type="build")
+
+    depends_on("mpi", when="+libdumpi")
+    depends_on("otf2", when="+otf2")
+    # The OTF2 link check adds -lz.
+    depends_on("zlib-api", when="+otf2")
+    depends_on("papi", when="+papi")
+
+    # Temporary patches, from sst-nix.  Each one should go upstream, to
+    # sst-dumpi; remove it here when the fix is on the master branch.  They
+    # are tested only on master (97d96d9), the commit of the sst-macro
+    # submodule.
+    #
+    # OTF2 3 added an argument to three writer calls in libotf2dump.  Uses
+    # "#if OTF2_VERSION_MAJOR >= 3", so it also builds with OTF2 2.
+    # Upstream: yes.
+    patch("otf2-3.patch", when="@master +otf2")
+    # MPI-3 removed MPI_Type_extent, MPI_Type_hvector and MPI_Type_hindexed,
+    # which the coverage tests use (Open MPI 5).
+    # Upstream: yes.
+    patch("mpi3-test.patch", when="@master +libdumpi")
+    # PAPI 6 removed the high-level counter API.
+    # Upstream: yes.
+    patch("papi-6.patch", when="@master +papi")
+
+    def setup_build_environment(self, env):
+        # libdumpi wraps MPI, so configure must use the MPI compiler wrappers.
+        if self.spec.satisfies("+libdumpi"):
+            env.set("CC", self.spec["mpi"].mpicc)
+            env.set("CXX", self.spec["mpi"].mpicxx)
+            if self.spec.satisfies("+fortran"):
+                env.set("F77", self.spec["mpi"].mpif77)
+                env.set("FC", self.spec["mpi"].mpifc)
+
+    def configure_args(self):
+        spec = self.spec
+        args = []
+        args.extend(self.enable_or_disable("libdumpi"))
+        if spec.satisfies("+fortran"):
+            args.extend(["--enable-f77", "--enable-f90"])
+        # The coverage tests need libdumpi.
+        if self.run_tests and spec.satisfies("+libdumpi"):
+            args.append("--enable-test")
+        if spec.satisfies("+otf2"):
+            args.append("--enable-otf2={0}".format(spec["otf2"].prefix))
+        else:
+            args.append("--disable-otf2")
+        # Without a value, configure looks for PAPI by itself.
+        if spec.satisfies("+papi"):
+            args.append("--enable-papi={0}".format(spec["papi"].prefix))
+        else:
+            args.append("--disable-papi")
+        return args

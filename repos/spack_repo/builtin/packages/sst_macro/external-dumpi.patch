@@ -1,0 +1,219 @@
+Add --with-dumpi=PREFIX, to build against an installed DUMPI instead of the
+sst-dumpi submodule.  Without the option, the build is the same as before.
+The include flag also goes into CPPFLAGS, so that sst++ and sstmacro-config
+pass it on to skeleton builds.
+
+diff --git a/acinclude/check_dumpi.m4 b/acinclude/check_dumpi.m4
+new file mode 100644
+index 00000000..6e4ae6b1
+--- /dev/null
++++ b/acinclude/check_dumpi.m4
+@@ -0,0 +1,51 @@
++dnl CHECK_DUMPI: select the DUMPI that sst-macro uses.
++dnl
++dnl By default, sst-macro builds the sst-dumpi submodule.  With
++dnl --with-dumpi=PREFIX, it uses the DUMPI installed in PREFIX instead and
++dnl does not configure the submodule.  The installed DUMPI must have
++dnl libundumpi, and also libotf2dump when OTF2 support is enabled.
++dnl
++dnl Sets external_dumpi to yes or no, and substitutes:
++dnl   DUMPI_CPPFLAGS       include flags for the DUMPI headers
++dnl   DUMPI_UNDUMPI_LIB    the libundumpi library to link
++dnl   DUMPI_OTF2DUMP_LIB   the libotf2dump library to link
++dnl With an installed DUMPI, the include flag is also added to CPPFLAGS, so
++dnl that sst++ and sstmacro-config pass it on to skeleton builds.
++AC_DEFUN([CHECK_DUMPI], [
++
++AC_ARG_WITH([dumpi],
++  [AS_HELP_STRING([--with-dumpi=PREFIX],
++    [Use the DUMPI installed in PREFIX instead of the sst-dumpi submodule])],
++  [],
++  [with_dumpi=no]
++)
++
++if test "X$with_dumpi" = "Xyes"; then
++  AC_MSG_ERROR([--with-dumpi needs the installation prefix of DUMPI])
++fi
++
++if test "X$with_dumpi" != "Xno"; then
++  external_dumpi=yes
++  DUMPI_CPPFLAGS="-I$with_dumpi/include"
++  DUMPI_UNDUMPI_LIB="-L$with_dumpi/lib -lundumpi"
++  DUMPI_OTF2DUMP_LIB="-L$with_dumpi/lib -lotf2dump"
++
++  SAVE_CPPFLAGS="$CPPFLAGS"
++  CPPFLAGS="$CPPFLAGS $DUMPI_CPPFLAGS"
++  AC_CHECK_HEADER([dumpi/libundumpi/libundumpi.h],
++    [],
++    [AC_MSG_ERROR([libundumpi.h not found in $with_dumpi/include])]
++  )
++  CPPFLAGS="$SAVE_CPPFLAGS $DUMPI_CPPFLAGS"
++else
++  external_dumpi=no
++  DUMPI_CPPFLAGS='-I$(top_builddir)/sst-dumpi -I$(top_srcdir)/sst-dumpi'
++  DUMPI_UNDUMPI_LIB='$(top_builddir)/sst-dumpi/dumpi/libundumpi/libundumpi.la'
++  DUMPI_OTF2DUMP_LIB='$(top_builddir)/sst-dumpi/dumpi/libotf2dump/libotf2dump.la'
++fi
++
++AC_SUBST([DUMPI_CPPFLAGS])
++AC_SUBST([DUMPI_UNDUMPI_LIB])
++AC_SUBST([DUMPI_OTF2DUMP_LIB])
++
++])
+diff --git a/bin/Makefile.am b/bin/Makefile.am
+index b70073b1..2c201bd2 100644
+--- a/bin/Makefile.am
++++ b/bin/Makefile.am
+@@ -59,11 +59,11 @@ exe_LDADD += \
+     ../sprockit/sprockit/libsprockit.la
+ 
+ if HAVE_OTF2
+-  exe_LDADD += ../sst-dumpi/dumpi/libotf2dump/libotf2dump.la
++  exe_LDADD += $(DUMPI_OTF2DUMP_LIB)
+ endif
+ 
+ if HAVE_OTF2
+-  exe_LDADD += ../sst-dumpi/dumpi/libotf2dump/libotf2dump.la 
++  exe_LDADD += $(DUMPI_OTF2DUMP_LIB)
+ #  exe_LDADD += $(OTF2_LDFLAGS) $(OTF2_LIBS)
+ endif
+ 
+diff --git a/configure.ac b/configure.ac
+index ac7bcbc8..367745f0 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -254,13 +254,17 @@ CHECK_WERROR()
+ 
+ CHECK_WARNINGS()
+ 
++CHECK_DUMPI()
++
+ 
+ #-------------------------------------------------
+ # Configure subdirs
+ #-------------------------------------------------
+ 
+-# Configure dumpi.
+-AC_CONFIG_SUBDIRS([sst-dumpi])
++# Configure dumpi, unless an installed one is used.
++if test "X$external_dumpi" != "Xyes"; then
++  AC_CONFIG_SUBDIRS([sst-dumpi])
++fi
+ 
+ 
+ #-------------------------------------------------
+diff --git a/sstmac/backends/common/Makefile.am b/sstmac/backends/common/Makefile.am
+index 43d2e353..d44f64d6 100644
+--- a/sstmac/backends/common/Makefile.am
++++ b/sstmac/backends/common/Makefile.am
+@@ -14,7 +14,7 @@ include $(top_srcdir)/Makefile.common
+ noinst_LTLIBRARIES = libsstmac_backends.la
+ 
+ AM_CPPFLAGS += -I$(top_srcdir)/sstmac/backends/common -I$(top_builddir)/sstmac/backends/common
+-AM_CPPFLAGS += -I$(top_builddir)/sst-dumpi -I$(top_srcdir)/sst-dumpi
++AM_CPPFLAGS += $(DUMPI_CPPFLAGS)
+ 
+ library_includedir=$(includedir)/sstmac/backends/common
+ 
+diff --git a/sstmac/backends/native/Makefile.am b/sstmac/backends/native/Makefile.am
+index e715a9f7..39316a4d 100644
+--- a/sstmac/backends/native/Makefile.am
++++ b/sstmac/backends/native/Makefile.am
+@@ -14,7 +14,7 @@ include $(top_srcdir)/Makefile.common
+ noinst_LTLIBRARIES = libsstmac_native.la
+ 
+ AM_CPPFLAGS += -I$(top_srcdir)/sstmac/backends -I$(top_builddir)/sstmac/backends
+-AM_CPPFLAGS += -I$(top_builddir)/sst-dumpi -I$(top_srcdir)/sst-dumpi
++AM_CPPFLAGS += $(DUMPI_CPPFLAGS)
+ 
+ library_includedir=$(includedir)/sstmac/backends/native
+ nobase_library_include_HEADERS = \
+diff --git a/sstmac/dumpi_util/Makefile.am b/sstmac/dumpi_util/Makefile.am
+index b0882add..6d2df645 100644
+--- a/sstmac/dumpi_util/Makefile.am
++++ b/sstmac/dumpi_util/Makefile.am
+@@ -17,7 +17,7 @@ AM_FCFLAGS = -I$(top_builddir) -I$(top_srcdir) -m32 -m64
+ 
+ libsstmac_dumpi_la_LDFLAGS = 
+ libsstmac_dumpi_la_LIBADD = \
+-  ../../sst-dumpi/dumpi/libundumpi/libundumpi.la
++  $(DUMPI_UNDUMPI_LIB)
+ 
+ libsstmac_dumpi_la_SOURCES = \
+  dumpi_meta.cc \
+diff --git a/sstmac/skeletons/Makefile.am b/sstmac/skeletons/Makefile.am
+index b1996916..ce457c34 100644
+--- a/sstmac/skeletons/Makefile.am
++++ b/sstmac/skeletons/Makefile.am
+@@ -14,7 +14,7 @@ noinst_LTLIBRARIES = libsstmac_skeletons.la
+ library_includedir=$(includedir)/sstmac/skeletons
+ 
+ 
+-AM_CPPFLAGS += -I$(top_builddir)/sst-dumpi -I$(top_srcdir)/sst-dumpi -I$(top_builddir)/sumi -I$(top_srcdir)/sumi
++AM_CPPFLAGS += $(DUMPI_CPPFLAGS) -I$(top_builddir)/sumi -I$(top_srcdir)/sumi
+ 
+ nobase_library_include_HEADERS = \
+   undumpi/parsedumpi.h \
+@@ -35,7 +35,7 @@ if HAVE_OTF2
+ AM_CPPFLAGS += $(OTF2_CPPFLAGS)
+ AM_LDFLAGS += $(OTF2_LDFLAGS) 
+ libsstmac_skeletons_la_LIBADD += $(OTF2_LIBS)
+-libsstmac_skeletons_la_LIBADD += ../../sst-dumpi/dumpi/libotf2dump/libotf2dump.la
++libsstmac_skeletons_la_LIBADD += $(DUMPI_OTF2DUMP_LIB)
+ 
+ libsstmac_skeletons_la_SOURCES += \
+   otf2_trace_replay/callbacks.cc \
+diff --git a/sstmac/software/Makefile.am b/sstmac/software/Makefile.am
+index 7fd00f20..70a6c634 100644
+--- a/sstmac/software/Makefile.am
++++ b/sstmac/software/Makefile.am
+@@ -11,7 +11,7 @@
+ 
+ include $(top_srcdir)/Makefile.common
+ 
+-AM_CPPFLAGS += -I$(top_builddir)/sst-dumpi -I$(top_srcdir)/sst-dumpi
++AM_CPPFLAGS += $(DUMPI_CPPFLAGS)
+ 
+ 
+ noinst_LTLIBRARIES = libsstmac_sw.la
+diff --git a/sstmac/test_skeletons/Makefile.am b/sstmac/test_skeletons/Makefile.am
+index 58dc023c..9297a963 100644
+--- a/sstmac/test_skeletons/Makefile.am
++++ b/sstmac/test_skeletons/Makefile.am
+@@ -21,7 +21,7 @@ AM_CPPFLAGS += \
+   -DSSTMAC=1
+ 
+ if HAVE_OTF2
+-AM_CPPFLAGS += -I$(top_builddir)/sst-dumpi -I$(top_srcdir)/sst-dumpi $(OTF2_CPPFLAGS)
++AM_CPPFLAGS += $(DUMPI_CPPFLAGS) $(OTF2_CPPFLAGS)
+ endif
+ 
+ if HAVE_CLANG
+diff --git a/sumi-mpi/Makefile.am b/sumi-mpi/Makefile.am
+index 8f9953d1..1d7ea353 100644
+--- a/sumi-mpi/Makefile.am
++++ b/sumi-mpi/Makefile.am
+@@ -22,8 +22,7 @@ AM_CPPFLAGS += \
+ 
+ if HAVE_OTF2
+ AM_CPPFLAGS += \
+-	-I$(top_srcdir)/sst-dumpi \
+-	-I$(top_builddir)/sst-dumpi \
++	$(DUMPI_CPPFLAGS) \
+   $(OTF2_CPPFLAGS)
+ endif
+ 
+diff --git a/tests/Makefile.am b/tests/Makefile.am
+index dc3aed5d..e44f122f 100644
+--- a/tests/Makefile.am
++++ b/tests/Makefile.am
+@@ -16,8 +16,7 @@
+ include $(top_srcdir)/Makefile.common
+ 
+ AM_CPPFLAGS += \
+-  -I$(top_builddir)/sst-dumpi \
+-	-I$(top_srcdir)/sst-dumpi \
++  $(DUMPI_CPPFLAGS) \
+   -I$(srcdir) \
+ 	-I$(top_builddir)/tests \
+ 	-I$(top_srcdir)/tests
