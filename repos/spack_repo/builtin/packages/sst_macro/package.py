@@ -75,12 +75,17 @@ class SstMacro(AutotoolsPackage):
     # - the runtimes are built with the just-built clang, which fails where
     #   libc headers are not in /usr/include (e.g. NixOS);
     # - Polly 9 has implicit function declarations, which GCC 14+ rejects;
-    # - ~lld requires ~libomptarget.
-    depends_on(
-        "llvm+clang@5:9 ~polly ~lldb ~lld ~libomptarget"
-        " compiler-rt=none libcxx=none libunwind=none",
-        when="+skeletonizer",
+    # - ~lld requires ~libomptarget;
+    # - openmp=runtime (the default for LLVM 12+) also uses the just-built
+    #   clang.
+    # sst-macro 15 moved the skeletonizer to the Clang 18 API (commit
+    # 4b2a69ac, "Update to llvm 18"), with no version guards.  Only LLVM 18 is
+    # known to work; newer versions can change the API again.
+    skeletonizer_llvm = (
+        "llvm+clang ~polly ~lldb ~lld ~libomptarget compiler-rt=none libcxx=none libunwind=none"
     )
+    depends_on(skeletonizer_llvm + " @5:9", when="@:14 +skeletonizer")
+    depends_on(skeletonizer_llvm + " @18 openmp=project", when="@15: +skeletonizer")
     depends_on("mpi", when="+pdes_mpi")
     # Allow mismatch between core dependency version and current macro version.
     depends_on("sst-core", when="+core")
